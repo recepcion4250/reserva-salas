@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Reserva de Salas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: linear-gradient(135deg, #00BFFF, #6B8E23);
+      color: #fff;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    h1 { color: #fff; }
+
+    .salas {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .sala {
+      border: 1px solid #ccc;
+      padding: 10px;
+      background-color: rgba(0,0,0,0.2);
+      text-align: center;
+      border-radius: 6px;
+    }
+    .sala h2 { font-size: 16px; margin: 5px 0; }
+    .sala p { font-size: 14px; margin: 5px 0; }
+    .sala button {
+      background-color: #00BFFF;
+      color: white;
+      padding: 6px 10px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      border-radius: 4px;
+    }
+    .sala button:hover { background-color: #6B8E23; }
+
+    .calendario {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-top: 20px;
+    }
+    .dia {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      background-color: rgba(255,255,255,0.1);
+      font-size: 12px;
+      border-radius: 4px;
+    }
+    .dia:hover { background-color: rgba(255,255,255,0.3); }
+    .seleccionado { background-color: #007BFF; color: white; }
+
+    #reservaForm { margin-top: 20px; display: none; }
+    #confirmacion { margin-top: 20px; font-weight: bold; color: yellow; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="imglogo1.png" alt="Logo Principal" height="80">
+    <h1>Reserva de Salas de Reunión</h1>
+  </header>
+
+  <div class="salas">
+    <div class="sala"><h2>Conection</h2><p>Capacidad: 4 personas</p><button onclick="mostrarCalendario('Conection')">Reservar</button></div>
+    <div class="sala"><h2>Patagonia</h2><p>Capacidad: 4 personas</p><button onclick="mostrarCalendario('Patagonia')">Reservar</button></div>
+    <div class="sala"><h2>Hager</h2><p>Capacidad: 12 personas</p><button onclick="mostrarCalendario('Hager')">Reservar</button></div>
+    <div class="sala"><h2>AC/DC</h2><p>Capacidad: 12 personas</p><button onclick="mostrarCalendario('AC/DC')">Reservar</button></div>
+  </div>
+
+  <div id="calendarioContainer" style="display:none;">
+    <h2>Selecciona un día</h2>
+    <div class="calendario" id="calendario"></div>
+  </div>
+
+  <form id="reservaForm">
+    <h2>Completa tu reserva</h2>
+    <label>Sala:</label><input type="text" id="salaSeleccionada" readonly><br><br>
+    <label>Día:</label><input type="text" id="diaSeleccionado" readonly><br><br>
+    <label>Hora:</label><input type="time" id="hora"><br><br>
+    <label>Duración (horas):</label><input type="number" id="duracion" min="1" max="8"><br><br>
+    <label>Área:</label><input type="text" id="area"><br><br>
+    <label>Email:</label><input type="email" id="email"><br><br>
+    <button type="submit">Confirmar Reserva</button>
+  </form>
+
+  <div id="confirmacion"></div>
+
+  <script>
+    let salaElegida = "";
+    let diaElegido = "";
+    let reservas = JSON.parse(localStorage.getItem("reservas")) || [];
+
+    function mostrarCalendario(sala) {
+      salaElegida = sala;
+      document.getElementById("salaSeleccionada").value = sala;
+      document.getElementById("calendarioContainer").style.display = "block";
+      generarCalendario(new Date().getMonth(), new Date().getFullYear());
+    }
+
+    function generarCalendario(mes, año) {
+      const calendario = document.getElementById("calendario");
+      calendario.innerHTML = "";
+      const ultimoDia = new Date(año, mes + 1, 0).getDate();
+      for (let i = 1; i <= ultimoDia; i++) {
+        const dia = document.createElement("div");
+        dia.className = "dia";
+        dia.textContent = i + "/" + (mes+1);
+        dia.onclick = () => {
+          document.querySelectorAll(".dia").forEach(d => d.classList.remove("seleccionado"));
+          dia.classList.add("seleccionado");
+          diaElegido = i + "/" + (mes+1) + "/" + año;
+          document.getElementById("diaSeleccionado").value = diaElegido;
+          document.getElementById("reservaForm").style.display = "block";
+        };
+        calendario.appendChild(dia);
+      }
+    }
+
+    document.getElementById("reservaForm").onsubmit = function(e) {
+      e.preventDefault();
+      const hora = document.getElementById("hora").value;
+      const duracion = document.getElementById("duracion").value;
+      const area = document.getElementById("area").value;
+      const email = document.getElementById("email").value;
+
+      if (salaElegida === "AC/DC" && hora >= "12:00" && hora < "14:00") {
+        document.getElementById("confirmacion").textContent = "La sala AC/DC no está disponible entre las 12:00 y las 14:00.";
+        return;
+      }
+
+      const existe = reservas.find(r => r.dia === diaElegido && r.hora === hora && r.sala === salaElegida);
+      if (existe) {
+        document.getElementById("confirmacion").textContent = "Ese horario ya está reservado en la sala " + salaElegida + ". Elige otro.";
+        return;
+      }
+
+      reservas.push({ sala: salaElegida, dia: diaElegido, hora, duracion, area, email });
+      localStorage.setItem("reservas", JSON.stringify(reservas));
+
+      // 👉 Enviar datos al Apps Script
+      fetch("https://script.google.com/a/macros/baugroup.com.ar/s/AKfycbxLPD-P-z9sK68chFEsvK6dRzcIwWAhPvkn9r8l4iZQh1DpVmqwYjppahaCjlpd2WXj/exec", {
+        method: "POST",
+        body: JSON.stringify({ sala: salaElegida, dia: diaElegido, hora, duracion, area, email })
+      })
+      .then(res => res.text())
+      .then(text => {
+        document.getElementById("confirmacion").textContent = "Reserva confirmada y correo enviado.";
+        document.getElementById("confirmacion").style.color = "green";
+      })
+      .catch(err => {
+        document.getElementById("confirmacion").textContent = "Reserva confirmada, pero error al enviar el correo.";
+        document.getElementById("confirmacion").style.color = "orange";
+      });
+    };
+  </script>
+</body>
+</html>
+
+
+
